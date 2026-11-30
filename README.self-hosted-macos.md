@@ -5,7 +5,7 @@ certificates, profiles, and store credentials.
 
 ## Server target
 
-- Local Docker endpoint: `http://127.0.0.1:13000`
+- Default local Compose endpoint: `http://127.0.0.1:13000`
 - Public endpoint used by clients: `https://readest.example.com`
 
 Start the server:

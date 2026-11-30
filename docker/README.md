@@ -1,5 +1,7 @@
 # Self-Hosting with Docker/Podman with Compose
 
+[简体中文部署说明](../README.zh-CN.md)
+
 ## Stack
 
 | service         | Image                       | Description                                       |
@@ -35,7 +37,7 @@ update `docker/.env`:
 
 - update `POSTGRES_PASSWORD` to a strong password (32+ chars)
 - update `JWT_SECRET` to a random secret (32+ chars)
-- regenerate `ANON_KEY` and `SERVICE_ROLE_KEY` as HS256 JWTs signed with your `JWT_SECRET` (use [jwt.io](https://jwt.io/) or a similar tool):
+- regenerate `ANON_KEY` and `SERVICE_ROLE_KEY` as HS256 JWTs signed with your `JWT_SECRET` (use a local signing tool; never paste deployment secrets into an online signer):
   - `ANON_KEY` payload: `{"role": "anon"}`
   - `SERVICE_ROLE_KEY` payload: `{"role": "service_role"}`
 - set `MINIO_ROOT_PASSWORD` to a strong password
@@ -45,10 +47,10 @@ update `docker/.env`:
 
 ### 2. Start the Stack (pull prebuilt client image)
 
-Once a stable image is published, set this in `docker/.env`. For a test deployment before the first release, use `:main` instead.
+Set `READEST_IMAGE` in `docker/.env` to a version tag matching the Compose files you checked out. For testing the development image, use `:main` instead.
 
 ```env
-READEST_IMAGE=ghcr.io/yiran0/readest-server:latest
+READEST_IMAGE=ghcr.io/yiran0/readest-server:0.1.0
 ```
 
 Run from the `docker/` directory:
@@ -62,7 +64,7 @@ docker compose up -d
 The image contains the Web reader and Readest API. Compose runs Supabase and
 MinIO separately; keep deployment credentials in `docker/.env` and back up the
 database and object storage before upgrading. Pin a version tag or an image
-digest for production. Until the first image is available, build locally below.
+digest for production.
 Without `READEST_IMAGE`, Compose falls back to the upstream Readest image.
 
 ### Publish and maintain images (maintainers)
@@ -87,7 +89,7 @@ docker compose -f compose.yaml -f compose.build.yaml up --build -d
 
 ### 3. Access
 
-- Local Readest app: `http://127.0.0.1:13000`
+- Default local Readest app: `http://127.0.0.1:13000`
 - Public Readest URL: `${PUBLIC_BASE_URL}`
 - Client config discovery: `${PUBLIC_BASE_URL}/api/public/client-config`
 
@@ -111,7 +113,7 @@ cd docker
 docker compose down
 ```
 
-to also remove volumes (database and storage data):
+To intentionally delete the named database volumes, use the following command. It does not delete the MinIO bind-mounted directory; back up data before either operation:
 
 ```bash
 cd docker

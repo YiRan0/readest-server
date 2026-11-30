@@ -1,3 +1,5 @@
+> [简体中文：Readest Server 部署说明](README.zh-CN.md)
+>
 > **Self-hosted deployment:** See the [server and client setup guide](README.readest-server.md) and [Docker deployment instructions](docker/README.md).
 
 <div align="center">
