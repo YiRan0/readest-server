@@ -9,8 +9,8 @@
 | **kong**        | `kong:2.8.1`                | api gateway routing requests to supabase services |
 | **auth**        | `supabase/gotrue:v2.185.0`  | auth service (email, JWT)                         |
 | **rest**        | `postgrest/postgrest:v14.3` | psql rest api                                     |
-| **minio**       | `minio/minio`               | s3 storage                                        |
-| **minio-setup** | `minio/mc`                  | helper container to create s3 buckets             |
+| **minio**       | `ghcr.io/coollabsio/minio`    | S3-compatible storage                                        |
+| **minio-setup** | `ghcr.io/coollabsio/minio`    | Bucket setup using the bundled `mc`             |
 
 ### Exposed ports
 
@@ -19,7 +19,7 @@
 | `13000` | readest single public endpoint |
 
 Kong, MinIO, and Postgres stay inside the Compose network for normal client use.
-MinIO object data is persisted on the host at `docker/volumes/minio`.
+MinIO object data is persisted on the host at `docker/volumes/minio`. Both storage services use the same digest-pinned Coollabs community image, which bundles both `minio` and `mc`. Set `MINIO_IMAGE` to override it with a compatible image containing both binaries.
 
 ---
 
@@ -69,7 +69,7 @@ Without `READEST_IMAGE`, Compose falls back to the upstream Readest image.
 
 1. Enable GitHub Actions in `YiRan0/readest-server`, then run **Publish Docker image** manually on `main` (`gh workflow run docker-image.yml --ref main`). The workflow uses `GITHUB_TOKEN` to publish Linux `amd64` and `arm64` under one manifest at `ghcr.io/yiran0/readest-server:main` and a `sha-<full-commit>` tag. It does not publish `latest`.
 2. Open the resulting `readest-server` package's settings in GitHub and change visibility to **Public** for anonymous pulls. Repository visibility does not make a newly created container package public.
-3. Check the manifest with `docker buildx imagetools inspect ghcr.io/yiran0/readest-server:main`. Deploy with a separate Compose project and fresh volumes. Check the homepage and `/api/public/client-config`, then use a disposable account to verify sign-in, reading-progress sync across two clients, and book upload and download. Do not use production credentials or data.
+3. Check the manifest with `docker buildx imagetools inspect ghcr.io/yiran0/readest-server:main`. Deploy in a separate Docker environment, or override the fixed container/volume names and use fresh volumes and a separate bind-mount directory. Check the homepage and `/api/public/client-config`, then use a disposable account to verify sign-in, reading-progress sync across two clients, and book upload and download. Do not use production credentials or data.
 4. Publish a GitHub Release with a SemVer tag such as `v0.1.0`. A stable release publishes `:0.1.0`, `:latest`, and the commit SHA tag. SemVer prereleases do not advance `latest`.
 
 ### Build locally instead of pulling

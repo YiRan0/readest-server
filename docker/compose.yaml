@@ -93,7 +93,7 @@ services:
 
   minio:
     container_name: readest-minio
-    image: quay.io/minio/minio
+    image: &minio-image ${MINIO_IMAGE:-ghcr.io/coollabsio/minio@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9}
     restart: unless-stopped
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
@@ -108,7 +108,7 @@ services:
       retries: 5
 
   minio-setup:
-    image: quay.io/minio/mc
+    image: *minio-image
     depends_on:
       minio:
         condition: service_healthy
