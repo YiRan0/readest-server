@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/hooks/useTranslation';
-import { supabase } from '@/utils/supabase';
+import { isSupabaseConfigured, supabase } from '@/utils/supabase';
 
 export default function UpdateEmailPage() {
   const _ = useTranslation();
@@ -30,6 +30,9 @@ export default function UpdateEmailPage() {
     setError('');
 
     try {
+      if (!isSupabaseConfigured()) {
+        throw new Error(_('Connect a server to sign in and sync.'));
+      }
       const { error: updateError } = await supabase.auth.updateUser({
         email: email,
       });

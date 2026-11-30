@@ -1,5 +1,5 @@
 import { getAccessToken } from '@/utils/access';
-import { getAPIBaseUrl } from '@/services/environment';
+import { getAPIBaseUrl, requireReadestServerConnection } from '@/services/environment';
 import { SyncError } from '@/libs/errors';
 import type { Hlc, ReplicaRow } from '@/types/replica';
 import type { SyncErrorCode } from '@/libs/errors';
@@ -39,6 +39,7 @@ const parseErrorBody = async (response: Response): Promise<ErrorBody> => {
 };
 
 const requireToken = async (): Promise<string> => {
+  requireReadestServerConnection();
   const token = await getAccessToken();
   if (!token) throw new SyncError('AUTH', 'Not authenticated');
   return token;

@@ -7,7 +7,7 @@ import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { ThemeSupa } from '@supabase/auth-ui-shared';
 import { Auth } from '@supabase/auth-ui-react';
-import { supabase } from '@/utils/supabase';
+import { isSupabaseConfigured, supabase } from '@/utils/supabase';
 
 export default function ResetPasswordPage() {
   const _ = useTranslation();
@@ -30,6 +30,7 @@ export default function ResetPasswordPage() {
   };
 
   useEffect(() => {
+    if (!isSupabaseConfigured()) return;
     const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
       if (session?.access_token && session.user && event === 'USER_UPDATED') {
         login(session.access_token, session.user);
@@ -47,15 +48,21 @@ export default function ResetPasswordPage() {
   return (
     <div className='flex min-h-screen items-center justify-center'>
       <div className='w-full max-w-md p-8'>
-        <Auth
-          supabaseClient={supabase}
-          view='update_password'
-          appearance={{ theme: ThemeSupa }}
-          theme={isDarkMode ? 'dark' : 'light'}
-          magicLink={false}
-          providers={[]}
-          localization={getAuthLocalization()}
-        />
+        {isSupabaseConfigured() ? (
+          <Auth
+            supabaseClient={supabase}
+            view='update_password'
+            appearance={{ theme: ThemeSupa }}
+            theme={isDarkMode ? 'dark' : 'light'}
+            magicLink={false}
+            providers={[]}
+            localization={getAuthLocalization()}
+          />
+        ) : (
+          <p className='text-base-content/70 text-center text-sm'>
+            {_('Connect a server to sign in and sync.')}
+          </p>
+        )}
 
         <button
           onClick={() => router.back()}

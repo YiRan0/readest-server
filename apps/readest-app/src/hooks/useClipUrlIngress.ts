@@ -35,7 +35,7 @@ interface PendingShareSave {
  *
  *   2. iOS Share-Extension App Group queue — the extension writes
  *      `{url, groupId?, groupName?}` payloads into the shared
- *      NSUserDefaults at `group.com.bilingify.readest`, and the host
+ *      NSUserDefaults through the configured iOS App Group, and the host
  *      plugin (NativeBridgePlugin) drains them on foreground by calling
  *      `window.__readestOnShareExtensionPending(saves)`. Same ingest
  *      pipeline, but the chosen library group is preserved.

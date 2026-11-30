@@ -30,12 +30,16 @@ CREATE INDEX IF NOT EXISTS idx_book_shares_user_id_book_hash ON public.book_shar
 
 ALTER TABLE public.book_shares ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS book_shares_select ON public.book_shares;
 CREATE POLICY book_shares_select ON public.book_shares
   FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS book_shares_insert ON public.book_shares;
 CREATE POLICY book_shares_insert ON public.book_shares
   FOR INSERT TO authenticated WITH CHECK ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS book_shares_update ON public.book_shares;
 CREATE POLICY book_shares_update ON public.book_shares
   FOR UPDATE TO authenticated USING ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS book_shares_delete ON public.book_shares;
 CREATE POLICY book_shares_delete ON public.book_shares
   FOR DELETE TO authenticated USING ((SELECT auth.uid()) = user_id);
 

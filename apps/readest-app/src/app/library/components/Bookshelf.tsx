@@ -60,6 +60,7 @@ import BookshelfItem, { generateBookshelfItems } from './BookshelfItem';
 import SelectModeActions from './SelectModeActions';
 import ShareBookDialog from './ShareBookDialog';
 import { useAuth } from '@/context/AuthContext';
+import { hasReadestServerConnection } from '@/services/environment';
 import GroupingModal from './GroupingModal';
 import SetStatusAlert from './SetStatusAlert';
 import RecentShelf, { RECENT_SHELF_BOOK_COUNT } from './RecentShelf';
@@ -642,6 +643,14 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     const handleShareIntent = (event: CustomEvent) => {
       const book = (event.detail as { book?: Book } | undefined)?.book;
       if (!book) return;
+      if (!hasReadestServerConnection()) {
+        eventDispatcher.dispatch('toast', {
+          type: 'info',
+          message: _('Connect a Readest server to use sync and cloud features.'),
+          timeout: 2500,
+        });
+        return;
+      }
       if (!user) {
         // Logged-out users can't share their own files; route through the
         // login flow instead. The /auth route preserves a return path.

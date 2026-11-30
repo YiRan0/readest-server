@@ -1,5 +1,5 @@
 import { Book, BookConfig, BookNote, BookDataRecord } from '@/types/book';
-import { getAPIBaseUrl } from '@/services/environment';
+import { getAPIBaseUrl, requireReadestServerConnection } from '@/services/environment';
 import { getAccessToken } from '@/utils/access';
 import { fetchWithTimeout } from '@/utils/fetch';
 
@@ -65,6 +65,7 @@ export class SyncClient {
     metaHash?: string,
     limit?: number,
   ): Promise<SyncResult> {
+    requireReadestServerConnection();
     const token = await getAccessToken();
     if (!token) throw new Error('Not authenticated');
 
@@ -93,6 +94,7 @@ export class SyncClient {
    * Uses last-writer-wins logic as implemented on the server side.
    */
   async pushChanges(payload: SyncData): Promise<SyncResult> {
+    requireReadestServerConnection();
     const token = await getAccessToken();
     if (!token) throw new Error('Not authenticated');
 

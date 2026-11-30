@@ -9,6 +9,14 @@ const allowedOrigins = [
   'tauri://localhost',
 ];
 
+const getAllowedOrigins = () => {
+  const configuredOrigins = (process.env['CORS_ALLOWED_ORIGINS'] ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin && origin !== '*');
+  return Array.from(new Set([...allowedOrigins, ...configuredOrigins]));
+};
+
 const corsOptions = {
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': '*',
@@ -20,7 +28,7 @@ export function middleware(request: NextRequest) {
 
   if (isApi) {
     const origin = request.headers.get('origin') ?? '';
-    const isAllowedOrigin = allowedOrigins.includes(origin);
+    const isAllowedOrigin = getAllowedOrigins().includes(origin);
 
     if (request.method === 'OPTIONS') {
       const preflightHeaders = new Headers({

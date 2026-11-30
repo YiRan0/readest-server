@@ -363,6 +363,8 @@ describe('mountAdditionalFonts', () => {
 
     const styleContent = styles[0]!.textContent || '';
     expect(styleContent).toContain('@font-face');
+    expect(styleContent).toContain('font-family: "Source Han Serif CN"');
+    expect(styleContent).toContain('url("/fonts/SourceHanSerifSC-VF.ttf")');
     expect(styleContent).toContain('FangSong');
     expect(styleContent).toContain('Kaiti');
     expect(styleContent).toContain('Heiti');

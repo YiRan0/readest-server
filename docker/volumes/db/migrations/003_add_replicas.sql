@@ -22,10 +22,13 @@ CREATE TABLE IF NOT EXISTS public.replica_keys (
 
 ALTER TABLE public.replica_keys ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS replica_keys_select ON public.replica_keys;
 CREATE POLICY replica_keys_select ON public.replica_keys
   FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS replica_keys_insert ON public.replica_keys;
 CREATE POLICY replica_keys_insert ON public.replica_keys
   FOR INSERT TO authenticated WITH CHECK ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS replica_keys_delete ON public.replica_keys;
 CREATE POLICY replica_keys_delete ON public.replica_keys
   FOR DELETE TO authenticated USING ((SELECT auth.uid()) = user_id);
 
@@ -74,11 +77,15 @@ CREATE INDEX IF NOT EXISTS idx_replicas_pull_cursor
 
 ALTER TABLE public.replicas ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS replicas_select ON public.replicas;
 CREATE POLICY replicas_select ON public.replicas
   FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS replicas_insert ON public.replicas;
 CREATE POLICY replicas_insert ON public.replicas
   FOR INSERT TO authenticated WITH CHECK ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS replicas_update ON public.replicas;
 CREATE POLICY replicas_update ON public.replicas
   FOR UPDATE TO authenticated USING ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS replicas_delete ON public.replicas;
 CREATE POLICY replicas_delete ON public.replicas
   FOR DELETE TO authenticated USING ((SELECT auth.uid()) = user_id);

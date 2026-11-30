@@ -1,6 +1,12 @@
-import { getAPIBaseUrl, isWebAppPlatform } from '@/services/environment';
+import {
+  getAPIBaseUrl,
+  isWebAppPlatform,
+  requireReadestServerConnection,
+} from '@/services/environment';
+import { getStoredServerConnection } from '@/services/serverConnection';
+import { getRuntimeConfig } from '@/services/runtimeConfig';
 import { AppService } from '@/types/system';
-import { getUserID } from '@/utils/access';
+import { getAccessToken, getUserID } from '@/utils/access';
 import { fetchWithAuth } from '@/utils/fetch';
 import {
   tauriUpload,
@@ -13,12 +19,19 @@ import {
 
 const API_ENDPOINTS = {
   upload: getAPIBaseUrl() + '/storage/upload',
+  relayUpload: getAPIBaseUrl() + '/storage/relay-upload',
   download: getAPIBaseUrl() + '/storage/download',
+  relayDownload: getAPIBaseUrl() + '/storage/relay-download',
   delete: getAPIBaseUrl() + '/storage/delete',
   stats: getAPIBaseUrl() + '/storage/stats',
   list: getAPIBaseUrl() + '/storage/list',
   purge: getAPIBaseUrl() + '/storage/purge',
 };
+
+const shouldUseStorageRelay = () =>
+  getRuntimeConfig()?.storageUseRelay === true ||
+  process.env['NEXT_PUBLIC_STORAGE_USE_RELAY'] === 'true' ||
+  !!getStoredServerConnection();
 
 export const createProgressHandler = (
   totalFiles: number,
@@ -46,6 +59,7 @@ export const uploadFile = async (
   bookHash?: string,
   temp = false,
 ) => {
+  requireReadestServerConnection();
   try {
     const response = await fetchWithAuth(API_ENDPOINTS.upload, {
       method: 'POST',
@@ -62,7 +76,30 @@ export const uploadFile = async (
 
     const { uploadUrl, downloadUrl }: { uploadUrl: string; downloadUrl?: string } =
       await response.json();
-    if (isWebAppPlatform()) {
+    if (shouldUseStorageRelay()) {
+      const token = await getAccessToken();
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
+      const relayUrl = `${API_ENDPOINTS.relayUpload}?uploadUrl=${encodeURIComponent(uploadUrl)}`;
+      if (isWebAppPlatform()) {
+        await webUpload(file, relayUrl, onProgress, {
+          Authorization: `Bearer ${token}`,
+          'X-Relay-Content-Length': String(file.size),
+        });
+      } else {
+        await tauriUpload(
+          relayUrl,
+          fileFullPath,
+          'PUT',
+          onProgress,
+          new Map([
+            ['Authorization', `Bearer ${token}`],
+            ['X-Relay-Content-Length', String(file.size)],
+          ]),
+        );
+      }
+    } else if (isWebAppPlatform()) {
       await webUpload(file, uploadUrl, onProgress);
     } else {
       await tauriUpload(uploadUrl, fileFullPath, 'PUT', onProgress);
@@ -90,6 +127,7 @@ export const uploadReplicaFile = async (
   replicaId: string,
   onProgress?: ProgressHandler,
 ) => {
+  requireReadestServerConnection();
   try {
     const response = await fetchWithAuth(API_ENDPOINTS.upload, {
       method: 'POST',
@@ -106,7 +144,30 @@ export const uploadReplicaFile = async (
     });
 
     const { uploadUrl }: { uploadUrl: string } = await response.json();
-    if (isWebAppPlatform()) {
+    if (shouldUseStorageRelay()) {
+      const token = await getAccessToken();
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
+      const relayUrl = `${API_ENDPOINTS.relayUpload}?uploadUrl=${encodeURIComponent(uploadUrl)}`;
+      if (isWebAppPlatform()) {
+        await webUpload(file, relayUrl, onProgress, {
+          Authorization: `Bearer ${token}`,
+          'X-Relay-Content-Length': String(file.size),
+        });
+      } else {
+        await tauriUpload(
+          relayUrl,
+          fileFullPath,
+          'PUT',
+          onProgress,
+          new Map([
+            ['Authorization', `Bearer ${token}`],
+            ['X-Relay-Content-Length', String(file.size)],
+          ]),
+        );
+      }
+    } else if (isWebAppPlatform()) {
       await webUpload(file, uploadUrl, onProgress);
     } else {
       await tauriUpload(uploadUrl, fileFullPath, 'PUT', onProgress);
@@ -119,6 +180,7 @@ export const uploadReplicaFile = async (
 };
 
 export const batchGetDownloadUrls = async (files: { lfp: string; cfp: string }[]) => {
+  requireReadestServerConnection();
   try {
     const userId = await getUserID();
     if (!userId) {
@@ -170,6 +232,7 @@ export const downloadFile = async ({
   skipSslVerification,
   onProgress,
 }: DownloadFileParams) => {
+  requireReadestServerConnection();
   try {
     let downloadUrl = url;
     if (!downloadUrl) {
@@ -193,6 +256,38 @@ export const downloadFile = async ({
       throw new Error('No download URL available');
     }
 
+    if (shouldUseStorageRelay()) {
+      const token = await getAccessToken();
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
+      const relayDownloadUrl = `${API_ENDPOINTS.relayDownload}?downloadUrl=${encodeURIComponent(downloadUrl)}`;
+      const relayHeaders = {
+        ...(headers || {}),
+        Authorization: `Bearer ${token}`,
+      };
+
+      if (isWebAppPlatform()) {
+        const { headers: responseHeaders, blob } = await webDownload(
+          relayDownloadUrl,
+          onProgress,
+          relayHeaders,
+        );
+        await appService.writeFile(dst, 'None', await blob.arrayBuffer());
+        return responseHeaders;
+      }
+
+      return await tauriDownload(
+        relayDownloadUrl,
+        dst,
+        onProgress,
+        relayHeaders,
+        undefined,
+        singleThreaded,
+        skipSslVerification,
+      );
+    }
+
     if (isWebAppPlatform()) {
       const { headers: responseHeaders, blob } = await webDownload(
         downloadUrl,
@@ -201,17 +296,17 @@ export const downloadFile = async ({
       );
       await appService.writeFile(dst, 'None', await blob.arrayBuffer());
       return responseHeaders;
-    } else {
-      return await tauriDownload(
-        downloadUrl,
-        dst,
-        onProgress,
-        headers,
-        undefined,
-        singleThreaded,
-        skipSslVerification,
-      );
     }
+
+    return await tauriDownload(
+      downloadUrl,
+      dst,
+      onProgress,
+      headers,
+      undefined,
+      singleThreaded,
+      skipSslVerification,
+    );
   } catch (error) {
     console.error(`File '${dst}' download failed:`, error);
     throw error;
@@ -219,6 +314,7 @@ export const downloadFile = async ({
 };
 
 export const deleteFile = async (filePath: string) => {
+  requireReadestServerConnection();
   try {
     const userId = await getUserID();
     if (!userId) {
@@ -251,6 +347,7 @@ export interface StorageStats {
 }
 
 export const getStorageStats = async (): Promise<StorageStats> => {
+  requireReadestServerConnection();
   try {
     const response = await fetchWithAuth(API_ENDPOINTS.stats, {
       method: 'GET',
@@ -291,6 +388,7 @@ interface ListFilesResponse {
 }
 
 export const listFiles = async (params?: ListFilesParams): Promise<ListFilesResponse> => {
+  requireReadestServerConnection();
   try {
     const queryParams = new URLSearchParams();
 
@@ -327,6 +425,7 @@ export const purgeFiles = async (
   filePathsOrKeys: string[],
   isFileKeys = false,
 ): Promise<PurgeFilesResult> => {
+  requireReadestServerConnection();
   try {
     let fileKeys: string[];
 

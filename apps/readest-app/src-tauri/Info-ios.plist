@@ -47,7 +47,7 @@
     <array>
       <dict>
         <key>CFBundleURLName</key>
-        <string>com.bilingify.readest</string>
+        <string>com.yiran.readesttest</string>
         <key>CFBundleURLSchemes</key>
         <array>
           <string>readest</string>
@@ -84,6 +84,15 @@
       <true/>
       <key>UISceneConfigurations</key>
       <dict>
+        <key>UIWindowSceneSessionRoleApplication</key>
+        <array>
+          <dict>
+            <key>UISceneConfigurationName</key>
+            <string>TaoScene</string>
+            <key>UISceneDelegateClassName</key>
+            <string>$(PRODUCT_MODULE_NAME).TaoSceneDelegate</string>
+          </dict>
+        </array>
         <key>CPTemplateApplicationSceneSessionRoleApplication</key>
         <array>
           <dict>

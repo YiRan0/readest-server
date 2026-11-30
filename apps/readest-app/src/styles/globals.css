@@ -18,6 +18,18 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'Source Han Serif CN';
+  src:
+    local('Source Han Serif CN'),
+    local('Source Han Serif SC VF'),
+    local('思源宋体 VF'),
+    url('/fonts/SourceHanSerifSC-VF.ttf') format('truetype');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   border-radius: 10px;
   scrollbar-gutter: auto !important;

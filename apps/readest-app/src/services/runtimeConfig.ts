@@ -2,7 +2,9 @@ export interface ReadestRuntimeConfig {
   supabaseUrl?: string;
   supabaseAnonKey?: string;
   apiBaseUrl?: string;
+  nodeBaseUrl?: string;
   objectStorageType?: string;
+  storageUseRelay?: boolean;
   storageFixedQuota?: number;
   translationFixedQuota?: number;
 }
@@ -28,10 +30,13 @@ export const getServerRuntimeConfig = (): ReadestRuntimeConfig => ({
     process.env['API_BASE_URL'] ??
     process.env['NEXT_PUBLIC_API_BASE_URL'] ??
     process.env['SITE_URL'],
+  nodeBaseUrl: process.env['NODE_BASE_URL'] ?? process.env['NEXT_PUBLIC_NODE_BASE_URL'],
   // These were previously baked as NEXT_PUBLIC_* build args; now read from runtime env so
   // the published image can be configured without rebuilding.
   objectStorageType:
     process.env['OBJECT_STORAGE_TYPE'] ?? process.env['NEXT_PUBLIC_OBJECT_STORAGE_TYPE'],
+  storageUseRelay:
+    (process.env['STORAGE_USE_RELAY'] ?? process.env['NEXT_PUBLIC_STORAGE_USE_RELAY']) === 'true',
   storageFixedQuota: (() => {
     const raw =
       process.env['STORAGE_FIXED_QUOTA'] ?? process.env['NEXT_PUBLIC_STORAGE_FIXED_QUOTA'];

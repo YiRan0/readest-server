@@ -1,5 +1,5 @@
 import { User } from '@supabase/supabase-js';
-import { supabase } from '@/utils/supabase';
+import { isSupabaseConfigured, supabase } from '@/utils/supabase';
 
 interface UseAuthCallbackOptions {
   accessToken?: string | null;
@@ -57,6 +57,11 @@ export function handleAuthCallback({
 
     if (!accessToken || !refreshToken) {
       navigate('/library');
+      return;
+    }
+
+    if (!isSupabaseConfigured()) {
+      navigate('/auth');
       return;
     }
 

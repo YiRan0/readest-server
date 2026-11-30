@@ -274,6 +274,17 @@ describe('transformBookConfigToDB / transformBookConfigFromDB rsvpPosition', () 
     expect(config.rsvpPosition).toBeUndefined();
   });
 
+  it('ignores invalid JSON in rsvp_position instead of throwing', () => {
+    const dbConfig: DBBookConfig = {
+      user_id: 'user1',
+      book_hash: 'hash1',
+      rsvp_position: 'plan-check',
+      updated_at: '2023-11-14T22:13:20.000Z',
+    };
+    const config = transformBookConfigFromDB(dbConfig);
+    expect(config.rsvpPosition).toBeUndefined();
+  });
+
   it('round-trips rsvpPosition through DB transform', () => {
     const config: BookConfig = {
       ...baseConfig,

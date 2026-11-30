@@ -1,5 +1,5 @@
 import { MetadataResult, SearchRequest } from '@/services/metadata/types';
-import { getAPIBaseUrl } from '@/services/environment';
+import { getAPIBaseUrl, requireReadestServerConnection } from '@/services/environment';
 import { fetchWithAuth } from '@/utils/fetch';
 
 interface ApiResponse<T> {
@@ -13,6 +13,7 @@ interface ApiResponse<T> {
 const API_ENDPOINT = getAPIBaseUrl() + '/metadata/search';
 
 export const searchMetadata = async (request: SearchRequest): Promise<MetadataResult[]> => {
+  requireReadestServerConnection();
   const response = await fetchWithAuth(API_ENDPOINT, {
     method: 'POST',
     headers: {

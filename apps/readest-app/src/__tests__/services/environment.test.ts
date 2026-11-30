@@ -1,11 +1,5 @@
 import { describe, test, expect, beforeEach, vi } from 'vitest';
 
-// ── Mocks for constants ──────────────────────────────────────────
-vi.mock('@/services/constants', () => ({
-  READEST_WEB_BASE_URL: 'https://web.readest.com',
-  READEST_NODE_BASE_URL: 'https://node.readest.com',
-}));
-
 // We need to reset modules between tests to pick up env var changes,
 // so we import dynamically in each test or test group.
 
@@ -15,6 +9,19 @@ const originalEnv = { ...env };
 
 beforeEach(() => {
   vi.resetModules();
+  const store = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+    },
+  });
   Object.keys(env).forEach((key) => delete env[key]);
   Object.assign(env, originalEnv);
   // Clean up any window globals we set
@@ -129,10 +136,10 @@ describe('environment', () => {
       expect(getBaseUrl()).toBe('https://custom-api.example.com');
     });
 
-    test('falls back to READEST_WEB_BASE_URL when env var not set', async () => {
+    test('returns null when no server is configured', async () => {
       delete env['NEXT_PUBLIC_API_BASE_URL'];
       const { getBaseUrl } = await import('@/services/environment');
-      expect(getBaseUrl()).toBe('https://web.readest.com');
+      expect(getBaseUrl()).toBeNull();
     });
   });
 
@@ -144,10 +151,17 @@ describe('environment', () => {
       expect(getNodeBaseUrl()).toBe('https://custom-node.example.com');
     });
 
-    test('falls back to READEST_NODE_BASE_URL when env var not set', async () => {
+    test('falls back to API base URL when node URL is not set', async () => {
+      env['NEXT_PUBLIC_API_BASE_URL'] = 'https://api.example.com';
       delete env['NEXT_PUBLIC_NODE_BASE_URL'];
       const { getNodeBaseUrl } = await import('@/services/environment');
-      expect(getNodeBaseUrl()).toBe('https://node.readest.com');
+      expect(getNodeBaseUrl()).toBe('https://api.example.com');
+    });
+
+    test('returns null when no server is configured', async () => {
+      delete env['NEXT_PUBLIC_NODE_BASE_URL'];
+      const { getNodeBaseUrl } = await import('@/services/environment');
+      expect(getNodeBaseUrl()).toBeNull();
     });
   });
 
@@ -214,20 +228,28 @@ describe('environment', () => {
       expect(getAPIBaseUrl()).toBe('/api');
     });
 
-    test('returns full URL in production', async () => {
+    test('returns offline placeholder in production when no server is configured', async () => {
       env['NODE_ENV'] = 'production';
       env['NEXT_PUBLIC_APP_PLATFORM'] = 'web';
       delete env['NEXT_PUBLIC_API_BASE_URL'];
       const { getAPIBaseUrl } = await import('@/services/environment');
-      expect(getAPIBaseUrl()).toBe('https://web.readest.com/api');
+      expect(getAPIBaseUrl()).toBe('/__readest_offline__/api');
     });
 
-    test('returns full URL for tauri platform even in development', async () => {
+    test('returns full URL in production when a server is configured', async () => {
+      env['NODE_ENV'] = 'production';
+      env['NEXT_PUBLIC_APP_PLATFORM'] = 'web';
+      env['NEXT_PUBLIC_API_BASE_URL'] = 'https://api.example.com';
+      const { getAPIBaseUrl } = await import('@/services/environment');
+      expect(getAPIBaseUrl()).toBe('https://api.example.com/api');
+    });
+
+    test('returns offline placeholder for tauri platform when no server is configured', async () => {
       env['NODE_ENV'] = 'development';
       env['NEXT_PUBLIC_APP_PLATFORM'] = 'tauri';
       delete env['NEXT_PUBLIC_API_BASE_URL'];
       const { getAPIBaseUrl } = await import('@/services/environment');
-      expect(getAPIBaseUrl()).toBe('https://web.readest.com/api');
+      expect(getAPIBaseUrl()).toBe('/__readest_offline__/api');
     });
   });
 
@@ -240,20 +262,29 @@ describe('environment', () => {
       expect(getNodeAPIBaseUrl()).toBe('/api');
     });
 
-    test('returns full node URL in production', async () => {
+    test('returns offline placeholder in production when no server is configured', async () => {
       env['NODE_ENV'] = 'production';
       env['NEXT_PUBLIC_APP_PLATFORM'] = 'web';
       delete env['NEXT_PUBLIC_NODE_BASE_URL'];
       const { getNodeAPIBaseUrl } = await import('@/services/environment');
-      expect(getNodeAPIBaseUrl()).toBe('https://node.readest.com/api');
+      expect(getNodeAPIBaseUrl()).toBe('/__readest_offline__/api');
     });
 
-    test('returns full node URL for tauri platform even in development', async () => {
+    test('returns API base URL when node URL is not configured', async () => {
+      env['NODE_ENV'] = 'production';
+      env['NEXT_PUBLIC_APP_PLATFORM'] = 'web';
+      env['NEXT_PUBLIC_API_BASE_URL'] = 'https://api.example.com';
+      delete env['NEXT_PUBLIC_NODE_BASE_URL'];
+      const { getNodeAPIBaseUrl } = await import('@/services/environment');
+      expect(getNodeAPIBaseUrl()).toBe('https://api.example.com/api');
+    });
+
+    test('returns offline placeholder for tauri platform when no server is configured', async () => {
       env['NODE_ENV'] = 'development';
       env['NEXT_PUBLIC_APP_PLATFORM'] = 'tauri';
       delete env['NEXT_PUBLIC_NODE_BASE_URL'];
       const { getNodeAPIBaseUrl } = await import('@/services/environment');
-      expect(getNodeAPIBaseUrl()).toBe('https://node.readest.com/api');
+      expect(getNodeAPIBaseUrl()).toBe('/__readest_offline__/api');
     });
   });
 

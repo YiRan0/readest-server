@@ -1,4 +1,5 @@
 import { getAccessToken } from './access';
+import { requireReadestServerConnection } from '@/services/environment';
 
 export const fetchWithTimeout = (url: string, options: RequestInit = {}, timeout = 10000) => {
   const controller = new AbortController();
@@ -11,6 +12,7 @@ export const fetchWithTimeout = (url: string, options: RequestInit = {}, timeout
 };
 
 export const fetchWithAuth = async (url: string, options: RequestInit) => {
+  requireReadestServerConnection();
   const token = await getAccessToken();
   if (!token) {
     throw new Error('Not authenticated');

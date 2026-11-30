@@ -1,0 +1,56 @@
+services:
+  minio:
+    environment:
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      NO_PROXY: localhost,127.0.0.1,minio
+      no_proxy: localhost,127.0.0.1,minio
+
+  minio-setup:
+    environment:
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      NO_PROXY: localhost,127.0.0.1,minio
+      no_proxy: localhost,127.0.0.1,minio
+
+  client:
+    image: readest-client:local
+    pull_policy: never
+    build:
+      context: ..
+      target: production-stage
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL}/supabase
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
+        NEXT_PUBLIC_APP_PLATFORM: web
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL}
+        SUPABASE_PROXY_PREFIX: ${SUPABASE_PROXY_PREFIX:-/supabase}
+        SUPABASE_PROXY_UPSTREAM: ${SUPABASE_PROXY_UPSTREAM:-http://kong:8000}
+        NEXT_PUBLIC_OBJECT_STORAGE_TYPE: s3
+        NEXT_PUBLIC_STORAGE_USE_RELAY: ${PUBLIC_STORAGE_USE_RELAY:-true}
+        NEXT_PUBLIC_STORAGE_FIXED_QUOTA: ${STORAGE_FIXED_QUOTA}
+        NEXT_PUBLIC_TRANSLATION_FIXED_QUOTA: ${TRANSLATION_FIXED_QUOTA}
+    ports:
+      - "${CLIENT_HTTP_PORT:-13000}:3000"
+    environment:
+      SUPABASE_PUBLIC_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL}/supabase
+      API_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL}
+      NODE_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL}
+      SUPABASE_URL: http://kong:8000
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_ADMIN_KEY: ${SERVICE_ROLE_KEY}
+      STORAGE_USE_RELAY: ${PUBLIC_STORAGE_USE_RELAY:-true}
+      NEXT_PUBLIC_STORAGE_USE_RELAY: ${PUBLIC_STORAGE_USE_RELAY:-true}
+      CORS_ALLOWED_ORIGINS: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL},http://127.0.0.1:13000,http://localhost:13000,tauri://localhost,http://tauri.localhost,https://tauri.localhost
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://minio:9000}
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      NO_PROXY: localhost,127.0.0.1,minio,kong,db,auth,rest
+      no_proxy: localhost,127.0.0.1,minio,kong,db,auth,rest

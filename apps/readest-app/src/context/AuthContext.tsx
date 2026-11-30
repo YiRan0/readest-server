@@ -10,7 +10,8 @@ import {
   useEffect,
 } from 'react';
 import { User } from '@supabase/supabase-js';
-import { supabase } from '@/utils/supabase';
+import { isSupabaseConfigured, supabase } from '@/utils/supabase';
+import { clearStoredAuthSession } from '@/services/serverConnection';
 import posthog from 'posthog-js';
 
 interface AuthContextType {
@@ -22,6 +23,21 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const REMOTE_SIGN_OUT_TIMEOUT_MS = 3500;
+
+const withTimeout = async <T,>(task: Promise<T>, timeoutMs: number): Promise<T> => {
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutHandle = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+  });
+  try {
+    return await Promise.race([task, timeoutPromise]);
+  } finally {
+    if (timeoutHandle) {
+      clearTimeout(timeoutHandle);
+    }
+  }
+};
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [token, setToken] = useState<string | null>(() => {
@@ -60,6 +76,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     };
     const refreshSession = async () => {
+      if (!isSupabaseConfigured()) {
+        syncSession(null);
+        clearStoredAuthSession();
+        return;
+      }
       try {
         await supabase.auth.refreshSession();
       } catch {
@@ -67,9 +88,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     };
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((_, session) => {
-      syncSession(session);
-    });
+    const { data: subscription } = isSupabaseConfigured()
+      ? supabase.auth.onAuthStateChange((_, session) => {
+          syncSession(session);
+        })
+      : { data: null };
 
     refreshSession();
     return () => {
@@ -92,19 +115,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = useCallback(async () => {
     console.log('Logging out');
+    // Always clear local auth state first so logout never blocks on network.
+    clearStoredAuthSession();
+    setToken(null);
+    setUser(null);
+    if (!isSupabaseConfigured()) return;
+
     try {
-      await supabase.auth.refreshSession();
+      await withTimeout(
+        supabase.auth.signOut({
+          scope: 'local',
+        }),
+        REMOTE_SIGN_OUT_TIMEOUT_MS,
+      );
     } catch {
-    } finally {
-      await supabase.auth.signOut();
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      setToken(null);
-      setUser(null);
+      // Best effort only. Local logout has already completed above.
     }
   }, []);
 
   const refresh = useCallback(async () => {
+    if (!isSupabaseConfigured()) return;
     try {
       await supabase.auth.refreshSession();
     } catch {}

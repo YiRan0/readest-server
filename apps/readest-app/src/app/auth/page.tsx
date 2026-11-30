@@ -10,14 +10,14 @@ import { FaApple, FaGithub, FaDiscord } from 'react-icons/fa';
 import { IoArrowBack } from 'react-icons/io5';
 
 import { useAuth } from '@/context/AuthContext';
-import { supabase } from '@/utils/supabase';
+import { isSupabaseConfigured, supabase } from '@/utils/supabase';
 import { useEnv } from '@/context/EnvContext';
 import { useTheme } from '@/hooks/useTheme';
 import { useThemeStore } from '@/store/themeStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useTrafficLightStore } from '@/store/trafficLightStore';
-import { getBaseUrl, isTauriAppPlatform } from '@/services/environment';
+import { getBaseUrl, hasReadestServerConnection, isTauriAppPlatform } from '@/services/environment';
 import { onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { start, cancel, onUrl, onInvalidUrl } from '@fabianlars/tauri-plugin-oauth';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -42,7 +42,6 @@ interface ProviderLoginProp {
   label: string;
 }
 
-const WEB_AUTH_CALLBACK = `${getBaseUrl()}/auth/callback`;
 const DEEPLINK_CALLBACK = 'readest://auth-callback';
 const USE_APPLE_SIGN_IN = process.env['NEXT_PUBLIC_USE_APPLE_SIGN_IN'] === 'true';
 
@@ -68,13 +67,23 @@ export default function AuthPage() {
   const { envConfig, appService } = useEnv();
   const { isDarkMode, safeAreaInsets, isRoundedWindow } = useThemeStore();
   const { isTrafficLightVisible } = useTrafficLightStore();
-  const { settings, setSettings, saveSettings } = useSettingsStore();
+  const {
+    settings,
+    setSettings,
+    saveSettings,
+    setRequestedPanel,
+    setRequestedSubPage,
+    setSettingsDialogOpen,
+  } = useSettingsStore();
   const [port, setPort] = useState<number | null>(null);
   const [isMounted, setIsMounted] = useState(false);
   const isOAuthServerRunning = useRef(false);
   const useCustomeOAuth = useRef(false);
 
   const headerRef = useRef<HTMLDivElement>(null);
+  const hasServerConnection = hasReadestServerConnection() && isSupabaseConfigured();
+
+  const getWebAuthCallback = () => `${getBaseUrl() ?? window.location.origin}/auth/callback`;
 
   useTheme({ systemUIVisible: false });
 
@@ -87,7 +96,7 @@ export default function AuthPage() {
       (process.env.NODE_ENV === 'production' || appService?.isMobileApp || USE_APPLE_SIGN_IN)
     ) {
       if (appService?.isMobileApp) {
-        return isOAuth ? DEEPLINK_CALLBACK : WEB_AUTH_CALLBACK;
+        return isOAuth ? DEEPLINK_CALLBACK : getWebAuthCallback();
       }
       return DEEPLINK_CALLBACK;
     }
@@ -97,14 +106,13 @@ export default function AuthPage() {
     return `http://localhost:${port}`;
   };
 
-  const getWebRedirectTo = () => {
-    return process.env.NODE_ENV === 'production'
-      ? WEB_AUTH_CALLBACK
+  const getWebRedirectTo = () =>
+    process.env.NODE_ENV === 'production'
+      ? getWebAuthCallback()
       : `${window.location.origin}/auth/callback`;
-  };
 
   const tauriSignInApple = async () => {
-    if (!supabase) {
+    if (!hasServerConnection) {
       throw new Error('No backend connected');
     }
     supabase.auth.signOut();
@@ -128,7 +136,7 @@ export default function AuthPage() {
   };
 
   const tauriSignIn = async (provider: OAuthProvider) => {
-    if (!supabase) {
+    if (!hasServerConnection) {
       throw new Error('No backend connected');
     }
     supabase.auth.signOut();
@@ -301,6 +309,7 @@ export default function AuthPage() {
   };
 
   useEffect(() => {
+    if (!hasServerConnection) return;
     if (!isTauriAppPlatform()) return;
     if (isOAuthServerRunning.current) return;
     isOAuthServerRunning.current = true;
@@ -317,9 +326,10 @@ export default function AuthPage() {
       stopTauriOAuth();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [hasServerConnection]);
 
   useEffect(() => {
+    if (!hasServerConnection) return;
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.access_token && session.user) {
         login(session.access_token, session.user);
@@ -338,7 +348,7 @@ export default function AuthPage() {
       subscription?.subscription.unsubscribe();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [router]);
+  }, [hasServerConnection, router]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -347,6 +357,28 @@ export default function AuthPage() {
   if (!isMounted) {
     return null;
   }
+
+  const disconnectedView = (
+    <div className='mx-6 flex max-w-sm flex-col items-center gap-4 text-center'>
+      <h1 className='text-base-content text-xl font-semibold'>
+        {_('Connect a server to sign in and sync.')}
+      </h1>
+      <p className='text-base-content/70 text-sm leading-relaxed'>
+        {_('Readest is offline until you connect a self-hosted server. Local reading still works.')}
+      </p>
+      <button
+        className='btn btn-primary h-10 min-h-10 px-5'
+        onClick={() => {
+          setRequestedPanel('Integrations');
+          setRequestedSubPage('server');
+          setSettingsDialogOpen(true);
+          router.push('/library');
+        }}
+      >
+        {_('Open Server Connection in Settings')}
+      </button>
+    </div>
+  );
 
   // For tauri app development, use a custom OAuth server to handle the OAuth callback
   // For tauri app production, use deeplink to handle the OAuth callback
@@ -396,44 +428,50 @@ export default function AuthPage() {
           )}
           style={{ maxWidth: '420px' }}
         >
-          <ProviderLogin
-            provider='google'
-            handleSignIn={tauriSignIn}
-            Icon={FcGoogle}
-            label={_('Sign in with {{provider}}', { provider: 'Google' })}
-          />
-          <ProviderLogin
-            provider='apple'
-            handleSignIn={
-              appService?.isIOSApp || USE_APPLE_SIGN_IN ? tauriSignInApple : tauriSignIn
-            }
-            Icon={FaApple}
-            label={_('Sign in with {{provider}}', { provider: 'Apple' })}
-          />
-          <ProviderLogin
-            provider='github'
-            handleSignIn={tauriSignIn}
-            Icon={FaGithub}
-            label={_('Sign in with {{provider}}', { provider: 'GitHub' })}
-          />
-          <ProviderLogin
-            provider='discord'
-            handleSignIn={tauriSignIn}
-            Icon={FaDiscord}
-            label={_('Sign in with {{provider}}', { provider: 'Discord' })}
-          />
-          <hr aria-hidden='true' className='border-base-300 my-3 mt-6 w-64 border-t' />
-          <div className='w-full'>
-            <Auth
-              supabaseClient={supabase}
-              appearance={{ theme: ThemeSupa }}
-              theme={isDarkMode ? 'dark' : 'light'}
-              magicLink={true}
-              providers={[]}
-              redirectTo={getTauriRedirectTo(false)}
-              localization={getAuthLocalization()}
-            />
-          </div>
+          {!hasServerConnection ? (
+            disconnectedView
+          ) : (
+            <>
+              <ProviderLogin
+                provider='google'
+                handleSignIn={tauriSignIn}
+                Icon={FcGoogle}
+                label={_('Sign in with {{provider}}', { provider: 'Google' })}
+              />
+              <ProviderLogin
+                provider='apple'
+                handleSignIn={
+                  appService?.isIOSApp || USE_APPLE_SIGN_IN ? tauriSignInApple : tauriSignIn
+                }
+                Icon={FaApple}
+                label={_('Sign in with {{provider}}', { provider: 'Apple' })}
+              />
+              <ProviderLogin
+                provider='github'
+                handleSignIn={tauriSignIn}
+                Icon={FaGithub}
+                label={_('Sign in with {{provider}}', { provider: 'GitHub' })}
+              />
+              <ProviderLogin
+                provider='discord'
+                handleSignIn={tauriSignIn}
+                Icon={FaDiscord}
+                label={_('Sign in with {{provider}}', { provider: 'Discord' })}
+              />
+              <hr aria-hidden='true' className='border-base-300 my-3 mt-6 w-64 border-t' />
+              <div className='w-full'>
+                <Auth
+                  supabaseClient={supabase}
+                  appearance={{ theme: ThemeSupa }}
+                  theme={isDarkMode ? 'dark' : 'light'}
+                  magicLink={true}
+                  providers={[]}
+                  redirectTo={getTauriRedirectTo(false)}
+                  localization={getAuthLocalization()}
+                />
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -445,15 +483,19 @@ export default function AuthPage() {
       >
         <IoArrowBack className='text-base-content' />
       </button>
-      <Auth
-        supabaseClient={supabase}
-        appearance={{ theme: ThemeSupa }}
-        theme={isDarkMode ? 'dark' : 'light'}
-        magicLink={true}
-        providers={['google', 'apple', 'github', 'discord']}
-        redirectTo={getWebRedirectTo()}
-        localization={getAuthLocalization()}
-      />
+      {!hasServerConnection ? (
+        disconnectedView
+      ) : (
+        <Auth
+          supabaseClient={supabase}
+          appearance={{ theme: ThemeSupa }}
+          theme={isDarkMode ? 'dark' : 'light'}
+          magicLink={true}
+          providers={['google', 'apple', 'github', 'discord']}
+          redirectTo={getWebRedirectTo()}
+          localization={getAuthLocalization()}
+        />
+      )}
     </div>
   );
 }

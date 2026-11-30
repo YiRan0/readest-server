@@ -12,6 +12,17 @@ import { DBBookConfig, DBBook, DBBookNote } from '@/types/records';
 import { sanitizeString } from './sanitize';
 import { buildFeedBookUrl } from '@/services/rss/feedBookUrl';
 
+const safeParseJSON = <T>(value?: string | null): T | undefined => {
+  if (!value) {
+    return undefined;
+  }
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return undefined;
+  }
+};
+
 export const transformBookConfigToDB = (bookConfig: unknown, userId: string): DBBookConfig => {
   const {
     bookHash,
@@ -56,10 +67,10 @@ export const transformBookConfigFromDB = (dbBookConfig: DBBookConfig): BookConfi
     metaHash: meta_hash,
     location,
     xpointer,
-    progress: progress && JSON.parse(progress),
-    rsvpPosition: rsvp_position && JSON.parse(rsvp_position),
-    searchConfig: search_config && JSON.parse(search_config),
-    viewSettings: view_settings && JSON.parse(view_settings),
+    progress: safeParseJSON(progress),
+    rsvpPosition: safeParseJSON(rsvp_position),
+    searchConfig: safeParseJSON(search_config),
+    viewSettings: safeParseJSON(view_settings),
     updatedAt: new Date(updated_at!).getTime(),
   } as BookConfig;
 };

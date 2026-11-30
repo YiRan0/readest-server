@@ -14,6 +14,7 @@ import {
   RiDatabase2Line,
   RiGoogleLine,
   RiMicrosoftLine,
+  RiServerLine,
 } from 'react-icons/ri';
 import { useEnv } from '@/context/EnvContext';
 import { useAuth } from '@/context/AuthContext';
@@ -26,7 +27,12 @@ import { useFileSyncStore } from '@/store/fileSyncStore';
 import { CatalogManager } from '@/app/opds/components/CatalogManager';
 import { saveSysSettings } from '@/helpers/settings';
 import { isCloudSyncAllowed } from '@/utils/access';
-import { isWebAppPlatform } from '@/services/environment';
+import { isWebAppPlatform, getReadestServerConnectionStatus } from '@/services/environment';
+import {
+  getStoredServerConnectionStatus,
+  getStoredServerConnection,
+  type ServerConnectionConfig,
+} from '@/services/serverConnection';
 import { getGoogleWebClientId } from '@/services/sync/providers/gdrive/buildGoogleDriveProvider';
 import { getMicrosoftClientId } from '@/services/sync/providers/onedrive/buildOneDriveProvider';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
@@ -38,6 +44,7 @@ import WebDAVForm from './integrations/WebDAVForm';
 import GoogleDriveForm from './integrations/GoogleDriveForm';
 import OneDriveForm from './integrations/OneDriveForm';
 import S3Form from './integrations/S3Form';
+import ServerConnectionForm from './integrations/ServerConnectionForm';
 import { persistCloudProviderEnabled } from './integrations/cloudSync';
 import {
   canToggleCloudProvider,
@@ -67,6 +74,7 @@ type SubPage =
   | 'hardcover'
   | 'opds'
   | 'send'
+  | 'server'
   | null;
 
 /**
@@ -115,6 +123,7 @@ const IntegrationsPanel: React.FC = () => {
     !user || (userProfilePlan !== undefined && !isCloudSyncPremium) ? _('Premium') : undefined;
 
   const [subPage, setSubPage] = useState<SubPage>(null);
+  const [serverConnection, setServerConnection] = useState<ServerConnectionConfig | null>(null);
 
   // Android Back / Esc: when any integrations sub-page (KOSync, WebDAV,
   // Readwise, Hardcover, OPDS, Send-to-Readest) is open, intercept and
@@ -166,7 +175,8 @@ const IntegrationsPanel: React.FC = () => {
       requestedSubPage === 'readwise' ||
       requestedSubPage === 'hardcover' ||
       requestedSubPage === 'opds' ||
-      requestedSubPage === 'send'
+      requestedSubPage === 'send' ||
+      requestedSubPage === 'server'
     ) {
       setSubPage(requestedSubPage);
     } else if (requestedSubPage === 'cloudsync') {
@@ -175,6 +185,10 @@ const IntegrationsPanel: React.FC = () => {
     }
     setRequestedSubPage(null);
   }, [requestedSubPage, setRequestedSubPage, isCloudSyncPremium, userProfilePlan]);
+
+  useEffect(() => {
+    setServerConnection(getStoredServerConnection());
+  }, [subPage]);
 
   // Sub-page wrapper matches the list-view's `my-4 w-full` so the
   // SubPageHeader's "Integrations" label lands at the exact same Y position
@@ -366,6 +380,12 @@ const IntegrationsPanel: React.FC = () => {
     return (
       <div className='my-4 w-full'>
         <SendToReadestForm onBack={() => setSubPage(null)} />
+      </div>
+    );
+  if (subPage === 'server')
+    return (
+      <div className='my-4 w-full'>
+        <ServerConnectionForm onBack={() => setSubPage(null)} />
       </div>
     );
 
@@ -643,6 +663,29 @@ const IntegrationsPanel: React.FC = () => {
           </div>
         </div>
       )}
+
+      <div className='w-full' data-setting-id='settings.integrations.experimental'>
+        <SectionTitle className='mb-2'>{_('Experimental')}</SectionTitle>
+        <div className='card eink-bordered border-base-200 bg-base-100 overflow-hidden border'>
+          <div className='divide-base-200 divide-y'>
+            <IntegrationRow
+              icon={RiServerLine}
+              title={_('Server Connection')}
+              status={(() => {
+                const status = serverConnection
+                  ? getStoredServerConnectionStatus()
+                  : getReadestServerConnectionStatus();
+                return status.state === 'stored'
+                  ? _('Connected to {{server}}', { server: status.serverUrl })
+                  : status.state === 'runtime'
+                    ? _('Connected to this server')
+                    : _('Not connected');
+              })()}
+              onClick={() => setSubPage('server')}
+            />
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

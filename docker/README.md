@@ -16,10 +16,10 @@
 
 | Port   | Service          |
 | ------ | ---------------- |
-| `3000` | readest          |
-| `8000` | kong API gateway |
-| `9000` | MinIO S3 API     |
-| `9001` | MinIO console UI |
+| `13000` | readest single public endpoint |
+
+Kong, MinIO, and Postgres stay inside the Compose network for normal client use.
+MinIO object data is persisted on the host at `docker/volumes/minio`.
 
 ---
 
@@ -39,6 +39,9 @@ update `docker/.env`:
   - `ANON_KEY` payload: `{"role": "anon"}`
   - `SERVICE_ROLE_KEY` payload: `{"role": "service_role"}`
 - set `MINIO_ROOT_PASSWORD` to a strong password
+- keep `CLIENT_HTTP_PORT=13000`
+- set `PUBLIC_BASE_URL` to your public HTTPS URL, for example `https://your-domain.example.com`
+- keep `PUBLIC_STORAGE_USE_RELAY=true`
 
 ### 2. Start the Stack (pull prebuilt client image)
 
@@ -83,8 +86,9 @@ docker compose -f compose.yaml -f compose.build.yaml up --build -d
 
 ### 3. Access
 
-- Readest app: `http://localhost:3000`
-- MinIO console: `http://localhost:9001` (login with `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`)
+- Local Readest app: `http://127.0.0.1:13000`
+- Public Readest URL: `${PUBLIC_BASE_URL}`
+- Client config discovery: `${PUBLIC_BASE_URL}/api/public/client-config`
 
 ### Hot Reload (development)
 
@@ -128,15 +132,18 @@ docker build \
 run the built image:
 
 ```bash
-docker run -p 3000:3000 \
+docker run -p 13000:3000 \
   -e SUPABASE_URL=http://host.docker.internal:8000 \
-  -e SUPABASE_PUBLIC_URL=http://localhost:8000 \
+  -e PUBLIC_BASE_URL=https://your-domain.example.com \
+  -e SUPABASE_PUBLIC_URL=https://your-domain.example.com/supabase \
   -e SUPABASE_ANON_KEY=<anon-key> \
   -e SUPABASE_ADMIN_KEY=<service-role-key> \
-  -e API_BASE_URL=http://localhost:3000 \
+  -e API_BASE_URL=https://your-domain.example.com \
+  -e NODE_BASE_URL=https://your-domain.example.com \
   -e OBJECT_STORAGE_TYPE=s3 \
   -e S3_ENDPOINT=http://host.docker.internal:9000 \
-  -e S3_PUBLIC_ENDPOINT=http://localhost:9000 \
+  -e S3_PUBLIC_ENDPOINT=http://host.docker.internal:9000 \
+  -e STORAGE_USE_RELAY=true \
   -e S3_REGION=us-east-1 \
   -e S3_BUCKET_NAME=readest-files \
   -e S3_ACCESS_KEY_ID=<minio-user> \

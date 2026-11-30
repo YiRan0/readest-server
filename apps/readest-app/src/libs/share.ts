@@ -1,4 +1,8 @@
-import { getAPIBaseUrl } from '@/services/environment';
+import {
+  getAPIBaseUrl,
+  hasReadestServerConnection,
+  requireReadestServerConnection,
+} from '@/services/environment';
 import { fetchWithAuth } from '@/utils/fetch';
 
 const SHARE_API = getAPIBaseUrl() + '/share';
@@ -83,6 +87,7 @@ const jsonHeaders = { 'Content-Type': 'application/json' };
 
 // Owner-only. Creates a share row for an already-uploaded book.
 export const createShare = async (input: CreateShareInput): Promise<CreateShareResponse> => {
+  requireReadestServerConnection();
   const response = await fetchWithAuth(`${SHARE_API}/create`, {
     method: 'POST',
     headers: jsonHeaders,
@@ -94,6 +99,7 @@ export const createShare = async (input: CreateShareInput): Promise<CreateShareR
 
 // Public. Used by the landing page to render metadata.
 export const getShare = async (token: string): Promise<ShareMetadata> => {
+  requireReadestServerConnection();
   const response = await fetch(`${SHARE_API}/${encodeURIComponent(token)}`, {
     method: 'GET',
     cache: 'no-store',
@@ -105,6 +111,7 @@ export const getShare = async (token: string): Promise<ShareMetadata> => {
 // Owner-only. Revokes a share immediately. Note that already-minted presigned
 // download URLs remain valid until their TTL expires (max ~5 min).
 export const revokeShare = async (token: string): Promise<void> => {
+  requireReadestServerConnection();
   const response = await fetchWithAuth(`${SHARE_API}/${encodeURIComponent(token)}/revoke`, {
     method: 'POST',
   });
@@ -113,6 +120,7 @@ export const revokeShare = async (token: string): Promise<void> => {
 
 // Owner-only. Paginated list of the caller's shares (active + expired).
 export const listShares = async (cursor?: string | null): Promise<ShareListResponse> => {
+  requireReadestServerConnection();
   // SHARE_API is relative in dev (`/api/share`) and absolute in prod, so we
   // can't use `new URL()` here unconditionally — relative paths throw
   // "Invalid URL" without a base. Build the query string manually.
@@ -127,6 +135,7 @@ export const listShares = async (cursor?: string | null): Promise<ShareListRespo
 // non-deleted file with the same book_hash, returns alreadyOwned: true and
 // the existing fileId.
 export const importShare = async (token: string): Promise<ImportShareResponse> => {
+  requireReadestServerConnection();
   const response = await fetchWithAuth(`${SHARE_API}/${encodeURIComponent(token)}/import`, {
     method: 'POST',
   });
@@ -138,6 +147,7 @@ export const importShare = async (token: string): Promise<ImportShareResponse> =
 // and the in-app deeplink hook on a successful import. Failures are silent —
 // the user-visible action does NOT depend on this succeeding.
 export const confirmDownload = async (token: string): Promise<void> => {
+  if (!hasReadestServerConnection()) return;
   try {
     await fetch(`${SHARE_API}/${encodeURIComponent(token)}/download/confirm`, {
       method: 'POST',

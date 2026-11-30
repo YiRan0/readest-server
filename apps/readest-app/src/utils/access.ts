@@ -1,5 +1,5 @@
 import { jwtDecode } from 'jwt-decode';
-import { supabase } from '@/utils/supabase';
+import { isSupabaseConfigured, supabase } from '@/utils/supabase';
 import { UserPlan } from '@/types/quota';
 import { DEFAULT_DAILY_TRANSLATION_QUOTA, DEFAULT_STORAGE_QUOTA } from '@/services/constants';
 import { isWebAppPlatform } from '@/services/environment';
@@ -158,6 +158,7 @@ export const getAccessToken = async (): Promise<string | null> => {
   if (isWebAppPlatform()) {
     return localStorage.getItem('token') ?? null;
   }
+  if (!isSupabaseConfigured()) return null;
   const { data } = await supabase.auth.getSession();
   return data?.session?.access_token ?? null;
 };
@@ -167,11 +168,13 @@ export const getUserID = async (): Promise<string | null> => {
     const user = localStorage.getItem('user') ?? '{}';
     return JSON.parse(user).id ?? null;
   }
+  if (!isSupabaseConfigured()) return null;
   const { data } = await supabase.auth.getSession();
   return data?.session?.user?.id ?? null;
 };
 
 export const validateUserAndToken = async (authHeader: string | null | undefined) => {
+  if (!isSupabaseConfigured()) return {};
   if (!authHeader) return {};
 
   const token = authHeader.replace('Bearer ', '');

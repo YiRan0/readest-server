@@ -21,9 +21,13 @@ CREATE TABLE IF NOT EXISTS public.send_addresses (
 CREATE INDEX IF NOT EXISTS idx_send_addresses_address ON public.send_addresses (address);
 
 ALTER TABLE public.send_addresses ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS send_addresses_select ON public.send_addresses;
 CREATE POLICY send_addresses_select ON public.send_addresses FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS send_addresses_insert ON public.send_addresses;
 CREATE POLICY send_addresses_insert ON public.send_addresses FOR INSERT TO authenticated WITH CHECK ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS send_addresses_update ON public.send_addresses;
 CREATE POLICY send_addresses_update ON public.send_addresses FOR UPDATE TO authenticated USING ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS send_addresses_delete ON public.send_addresses;
 CREATE POLICY send_addresses_delete ON public.send_addresses FOR DELETE TO authenticated USING ((SELECT auth.uid()) = user_id);
 
 -- Approved-sender allowlist. `pending` rows are senders awaiting one-click approval.
@@ -42,9 +46,13 @@ CREATE TABLE IF NOT EXISTS public.send_allowed_senders (
 CREATE INDEX IF NOT EXISTS idx_send_allowed_senders_user ON public.send_allowed_senders (user_id);
 
 ALTER TABLE public.send_allowed_senders ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS send_allowed_senders_select ON public.send_allowed_senders;
 CREATE POLICY send_allowed_senders_select ON public.send_allowed_senders FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS send_allowed_senders_insert ON public.send_allowed_senders;
 CREATE POLICY send_allowed_senders_insert ON public.send_allowed_senders FOR INSERT TO authenticated WITH CHECK ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS send_allowed_senders_update ON public.send_allowed_senders;
 CREATE POLICY send_allowed_senders_update ON public.send_allowed_senders FOR UPDATE TO authenticated USING ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS send_allowed_senders_delete ON public.send_allowed_senders;
 CREATE POLICY send_allowed_senders_delete ON public.send_allowed_senders FOR DELETE TO authenticated USING ((SELECT auth.uid()) = user_id);
 
 -- The capture inbox. Rows are kept after `done`/`failed` as the user's
@@ -77,6 +85,7 @@ CREATE INDEX IF NOT EXISTS idx_send_inbox_user_status ON public.send_inbox (user
 
 ALTER TABLE public.send_inbox ENABLE ROW LEVEL SECURITY;
 -- SELECT only: the Recent-activity UI reads rows. Writes go through the RPCs.
+DROP POLICY IF EXISTS send_inbox_select ON public.send_inbox;
 CREATE POLICY send_inbox_select ON public.send_inbox FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id);
 
 -- Claim the oldest drainable row (pending, or a claim whose 15-minute lease

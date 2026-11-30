@@ -7,6 +7,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const isDev = process.env['NODE_ENV'] === 'development';
 const appPlatform = process.env['NEXT_PUBLIC_APP_PLATFORM'];
+const supabaseProxyPrefixRaw = process.env['SUPABASE_PROXY_PREFIX'] || '/supabase';
+const supabaseProxyPrefix = supabaseProxyPrefixRaw.startsWith('/')
+  ? supabaseProxyPrefixRaw.replace(/\/+$/, '') || '/supabase'
+  : `/${supabaseProxyPrefixRaw.replace(/\/+$/, '')}`;
+const supabaseProxyUpstream = process.env['SUPABASE_PROXY_UPSTREAM'] || 'http://kong:8000';
 
 if (isDev) {
   const { initOpenNextCloudflareForDev } = await import('@opennextjs/cloudflare');
@@ -24,9 +29,6 @@ const standaloneOutput = !exportOutput && process.env['BUILD_STANDALONE'] === 't
 const nextConfig = {
   // Ensure Next.js uses SSG instead of SSR
   // https://nextjs.org/docs/pages/building-your-application/deploying/static-exports
-  // The Docker production image opts into a self-contained `.next/standalone`
-  // tree (see Dockerfile) so it can ship only the traced runtime; all other
-  // web builds fall back to the default server output.
   output: exportOutput ? 'export' : standaloneOutput ? 'standalone' : undefined,
   // Emit browser source maps for the Tauri export build so Sentry can
   // symbolicate crashes. `scripts/upload-sourcemaps.mjs` uploads them after the
@@ -42,26 +44,26 @@ const nextConfig = {
     unoptimized: true,
   },
   devIndicators: false,
+  // Configure assetPrefix or else the server won't properly resolve your assets.
+  assetPrefix: '',
+  reactStrictMode: true,
   experimental: {
     // Dev caching is on by default since Next 16.1. We deliberately do NOT
     // enable Turbopack's build cache (turbopackFileSystemCacheForBuild, beta):
     // a build interrupted mid-compile leaves a partial cache that the next
     // build mishandles, fanning out workers until it exhausts RAM.
     turbopackFileSystemCacheForDev: true,
+    turbopackFileSystemCacheForBuild: true,
+    // Relay upload/download can pass through large file bodies.
+    // Default is 10MB, which truncates requests and breaks signed PUT forwarding.
+    proxyClientMaxBodySize: '200mb',
   },
-  // Configure assetPrefix or else the server won't properly resolve your assets.
-  assetPrefix: '',
-  reactStrictMode: true,
   serverExternalPackages: ['isows'],
   allowedDevOrigins: ['192.168.2.120'],
   webpack: (config, { isServer }) => {
     config.resolve.alias = {
       ...config.resolve.alias,
       nunjucks: 'nunjucks/browser/nunjucks.js',
-      // `js-mdict` is consumed as TS source via tsconfig paths from
-      // `packages/js-mdict/src/`; its sources `import 'fflate'` directly.
-      // Without an alias, webpack walks up from that source location and
-      // can't find fflate (only installed in this app's node_modules).
       fflate: path.resolve(__dirname, 'node_modules/fflate'),
       ...(appPlatform !== 'web' ? { '@tursodatabase/database-wasm': false } : {}),
       ...(isServer && appPlatform === 'web'
@@ -73,8 +75,6 @@ const nextConfig = {
   turbopack: {
     resolveAlias: {
       nunjucks: 'nunjucks/browser/nunjucks.js',
-      // Turbopack rejects absolute paths in resolveAlias ("server relative
-      // imports not implemented") — use a project-relative path.
       fflate: './node_modules/fflate',
       ...(appPlatform !== 'web' ? { '@tursodatabase/database-wasm': './src/utils/stub.ts' } : {}),
     },
@@ -101,6 +101,10 @@ const nextConfig = {
   ],
   async rewrites() {
     return [
+      {
+        source: `${supabaseProxyPrefix}/:path*`,
+        destination: `${supabaseProxyUpstream}/:path*`,
+      },
       {
         source: '/reader/:ids',
         destination: '/reader?ids=:ids',

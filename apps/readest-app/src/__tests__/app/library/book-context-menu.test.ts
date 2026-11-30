@@ -110,6 +110,18 @@ describe('getBookContextMenuItemIds', () => {
     ]);
   });
 
+  it('omits cloud actions when no Readest server connection is configured', () => {
+    const book = createBook({ downloadedAt: 1, uploadedAt: 1 });
+    expect(getBookContextMenuItemIds(book, { hasCloudConnection: false })).toEqual([
+      'select',
+      'group',
+      'markFinished',
+      'showDetails',
+      'showInFinder',
+      'delete',
+    ]);
+  });
+
   it('produces the same order on repeated calls and never duplicates an item (issue #4389)', () => {
     const book = createBook({ downloadedAt: 1, uploadedAt: 1, readingStatus: 'finished' });
     const first = getBookContextMenuItemIds(book);

@@ -40,7 +40,6 @@ const getAdditionalCJKFontLinks = () => `
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/lxgw-wenkai-screen-web/1.520.0/lxgwwenkaigbscreen/result.css" crossorigin="anonymous" />
   <link rel='stylesheet' href='https://storage.readest.com/public/font/dist/Huiwen-MinchoGBK/result.css' crossorigin="anonymous" />
   <link rel='stylesheet' href='https://storage.readest.com/public/font/dist/KingHwa_OldSong/result.css' crossorigin="anonymous" />
-  <link rel='stylesheet' href='https://storage.readest.com/public/font/dist/Source%20Han%20Serif%20CN/result.css' crossorigin="anonymous" />
   <link rel='stylesheet' href='https://storage.readest.com/public/font/dist/GuanKiapTsingKhai-T/result.css' crossorigin="anonymous" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?${cjkGoogleFonts
     .map(
@@ -51,6 +50,13 @@ const getAdditionalCJKFontLinks = () => `
 `;
 
 const getAdditionalCJKFontFaces = () => `
+  @font-face {
+    font-family: "Source Han Serif CN";
+    font-style: normal;
+    font-weight: 200 900;
+    font-display: swap;
+    src: local("Source Han Serif CN"), local("Source Han Serif SC VF"), local("思源宋体 VF"), url("/fonts/SourceHanSerifSC-VF.ttf") format("truetype");
+  }
   @font-face {
     font-family: "FangSong";
     font-display: swap;

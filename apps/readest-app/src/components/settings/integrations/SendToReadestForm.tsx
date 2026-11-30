@@ -5,7 +5,7 @@ import { RiSendPlaneLine } from 'react-icons/ri';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useAuth } from '@/context/AuthContext';
 import { fetchWithAuth } from '@/utils/fetch';
-import { getAPIBaseUrl } from '@/services/environment';
+import { getAPIBaseUrl, hasReadestServerConnection } from '@/services/environment';
 import { isInboxDrainEnabled, setInboxDrainEnabled } from '@/services/send/devicePrefs';
 import { getAccessToken, getUserProfilePlan, isEmailInPlan } from '@/utils/access';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
@@ -38,6 +38,7 @@ const SendToReadestForm: React.FC<SendToReadestFormProps> = ({ onBack }) => {
   const router = useRouter();
   const { user } = useAuth();
   const apiBase = getAPIBaseUrl();
+  const hasCloudConnection = hasReadestServerConnection();
 
   const [address, setAddress] = useState<string>('');
   const [senders, setSenders] = useState<DBSendAllowedSender[]>([]);
@@ -98,8 +99,8 @@ const SendToReadestForm: React.FC<SendToReadestFormProps> = ({ onBack }) => {
   }, [apiBase]);
 
   useEffect(() => {
-    if (user) void load();
-  }, [user, load]);
+    if (hasCloudConnection && user) void load();
+  }, [hasCloudConnection, user, load]);
 
   const copyAddress = async () => {
     try {
@@ -194,7 +195,16 @@ const SendToReadestForm: React.FC<SendToReadestFormProps> = ({ onBack }) => {
         onBack={onBack}
       />
 
-      {!user ? (
+      {!hasCloudConnection ? (
+        <div className='flex flex-col items-center gap-4 px-6 py-16 text-center'>
+          <span className='bg-base-200 text-base-content/60 flex h-16 w-16 items-center justify-center rounded-full'>
+            <RiSendPlaneLine className='h-7 w-7' />
+          </span>
+          <p className='text-base-content/70 max-w-xs text-sm leading-relaxed'>
+            {_('Connect a server to sign in and sync.')}
+          </p>
+        </div>
+      ) : !user ? (
         <div className='flex flex-col items-center gap-4 px-6 py-16 text-center'>
           <span className='bg-base-200 text-base-content/60 flex h-16 w-16 items-center justify-center rounded-full'>
             <RiSendPlaneLine className='h-7 w-7' />

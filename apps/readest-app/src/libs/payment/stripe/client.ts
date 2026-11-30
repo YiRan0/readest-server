@@ -1,7 +1,13 @@
 import posthog from 'posthog-js';
 import Stripe from 'stripe';
 import { loadStripe, Stripe as StripeClient } from '@stripe/stripe-js';
-import { getAPIBaseUrl, isTauriAppPlatform, isWebAppPlatform } from '@/services/environment';
+import {
+  getAPIBaseUrl,
+  hasReadestServerConnection,
+  isTauriAppPlatform,
+  isWebAppPlatform,
+  requireReadestServerConnection,
+} from '@/services/environment';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { getAccessToken } from '@/utils/access';
 import { StripeProductMetadata } from '@/types/payment';
@@ -37,6 +43,7 @@ export type StripeAvailablePlan = AvailablePlan & {
 };
 
 export const fetchStripePlans = async () => {
+  if (!hasReadestServerConnection()) return [];
   const response = await fetch(WEB_STRIPE_PLANS_URL);
   const data = await response.json();
   return data && Array.isArray(data) ? data : [];
@@ -46,6 +53,7 @@ export const createStripeCheckoutSession = async (
   productId: string,
   planType: PlanType = 'subscription',
 ): Promise<StripeCheckoutResponse> => {
+  requireReadestServerConnection();
   const token = await getAccessToken();
   const isEmbeddedCheckout = isTauriAppPlatform();
 
@@ -78,6 +86,7 @@ export const redirectToStripeCheckout = async (url?: string): Promise<void> => {
 };
 
 export const createStripePortalSession = async () => {
+  requireReadestServerConnection();
   const token = await getAccessToken();
 
   const response = await fetch(WEB_STRIPE_PORTAL_URL, {

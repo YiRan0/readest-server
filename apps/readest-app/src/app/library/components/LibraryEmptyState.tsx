@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { navigateToLogin } from '@/utils/nav';
+import { hasReadestServerConnection } from '@/services/environment';
 
 interface LibraryEmptyStateProps {
   onImport: () => void;
@@ -18,6 +19,7 @@ const LibraryEmptyState: React.FC<LibraryEmptyStateProps> = ({ onImport }) => {
   const { user } = useAuth();
   const router = useAppRouter();
   const isMobile = appService?.isMobile ?? false;
+  const hasCloudConnection = hasReadestServerConnection();
 
   return (
     <div className='hero-content text-neutral-content text-center'>
@@ -41,7 +43,7 @@ const LibraryEmptyState: React.FC<LibraryEmptyStateProps> = ({ onImport }) => {
           </button>
           {/* TODO: add a 'Browse free catalogs' secondary action that opens the
               OPDS dialog (handleShowOPDSDialog) once we settle on placement. */}
-          {!user && (
+          {!user && hasCloudConnection && (
             <button
               type='button'
               className={clsx(
