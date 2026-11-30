@@ -13,7 +13,7 @@ The public URL is expected to reverse proxy to local `127.0.0.1:13000`.
 
 ## Docker setup
 
-Use the regular Compose entrypoint:
+To use the distributed image, see the [prebuilt image instructions](docker/README.md#2-start-the-stack-pull-prebuilt-client-image). To build the image from source:
 
 ```bash
 cd docker

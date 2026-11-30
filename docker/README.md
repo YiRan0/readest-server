@@ -4,7 +4,7 @@
 
 | service         | Image                       | Description                                       |
 | --------------- | --------------------------- | ------------------------------------------------- |
-| **client**      | `ghcr.io/readest/readest`   | readest frontend                                  |
+| **client**      | `ghcr.io/yiran0/readest-server` | Web reader and Readest API                                  |
 | **db**          | `supabase/postgres`         | psql db with supabase extensions                  |
 | **kong**        | `kong:2.8.1`                | api gateway routing requests to supabase services |
 | **auth**        | `supabase/gotrue:v2.185.0`  | auth service (email, JWT)                         |
@@ -45,31 +45,32 @@ update `docker/.env`:
 
 ### 2. Start the Stack (pull prebuilt client image)
 
-run from the `docker/` directory:
+Once a stable image is published, set this in `docker/.env`. For a test deployment before the first release, use `:main` instead.
+
+```env
+READEST_IMAGE=ghcr.io/yiran0/readest-server:latest
+```
+
+Run from the `docker/` directory:
 
 ```bash
 cd docker
+docker compose pull client
 docker compose up -d
 ```
 
-this pulls `${READEST_IMAGE}` (default: `ghcr.io/readest/readest:latest`) instead of building the client locally.
-the web client now reads `SUPABASE_PUBLIC_URL`, `SUPABASE_ANON_KEY`, `API_BASE_URL`, `OBJECT_STORAGE_TYPE`, `STORAGE_FIXED_QUOTA`, and `TRANSLATION_FIXED_QUOTA` from runtime
-container env, so custom self-hosted values work with pulled images.
+The image contains the Web reader and Readest API. Compose runs Supabase and
+MinIO separately; keep deployment credentials in `docker/.env` and back up the
+database and object storage before upgrading. Pin a version tag or an image
+digest for production. Until the first image is available, build locally below.
+Without `READEST_IMAGE`, Compose falls back to the upstream Readest image.
 
-if you prefer Docker Hub, set `READEST_IMAGE` in `docker/.env`, for example:
+### Publish and maintain images (maintainers)
 
-```env
-READEST_IMAGE=docker.io/your-dockerhub-username/readest:latest
-```
-
-replace `your-dockerhub-username` with the Docker Hub namespace that publishes your `readest` image.
-for official images, use the namespace configured for this repository's Docker Hub publishing secrets.
-
-published tags:
-- `latest`: rolling image from the default branch and from release events
-- `<release-tag>` (for example `v1.2.3`): published from release events
-- `main`: rolling image from the default branch
-- `sha-<commit>`: immutable commit tag
+1. Enable GitHub Actions in `YiRan0/readest-server`, then run **Publish Docker image** manually on `main` (`gh workflow run docker-image.yml --ref main`). The workflow uses `GITHUB_TOKEN` to publish Linux `amd64` and `arm64` under one manifest at `ghcr.io/yiran0/readest-server:main` and a `sha-<full-commit>` tag. It does not publish `latest`.
+2. Open the resulting `readest-server` package's settings in GitHub and change visibility to **Public** for anonymous pulls. Repository visibility does not make a newly created container package public.
+3. Check the manifest with `docker buildx imagetools inspect ghcr.io/yiran0/readest-server:main`. Deploy with a separate Compose project and fresh volumes. Check the homepage and `/api/public/client-config`, then use a disposable account to verify sign-in, reading-progress sync across two clients, and book upload and download. Do not use production credentials or data.
+4. Publish a GitHub Release with a SemVer tag such as `v0.1.0`. A stable release publishes `:0.1.0`, `:latest`, and the commit SHA tag. SemVer prereleases do not advance `latest`.
 
 ### Build locally instead of pulling
 

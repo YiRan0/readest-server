@@ -50,3 +50,26 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
+
+# Deployment configuration and data must not enter image build contexts.
+**/.env
+**/.env.*
+!apps/readest-app/.env
+!apps/readest-app/.env.tauri
+!apps/readest-app/.env.web
+/docker/compose.local.yaml
+/docker/nginx.conf
+/docker/backups
+/docker/volumes/minio
+/backups
+/exported
+/.omo
+/.codegraph
+**/*.key
+**/*.p8
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/*.mobileprovision
+**/*.provisionprofile

@@ -1,4 +1,4 @@
-> **Self-hosted deployment:** See the [server and client setup guide](README.readest-server.md).
+> **Self-hosted deployment:** See the [server and client setup guide](README.readest-server.md) and [Docker deployment instructions](docker/README.md).
 
 <div align="center">
   <a href="https://readest.com?utm_source=github&utm_medium=referral&utm_campaign=readme" target="_blank">
